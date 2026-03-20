@@ -1,0 +1,24 @@
+FROM node:20-alpine
+
+# Instalar herramientas de desarrollo necesarias
+RUN apk add --no-cache git
+
+WORKDIR /usr/src/app
+
+# Copiar archivos de dependencias
+COPY package*.json ./
+
+# Instalar dependencias
+RUN npm install
+
+# Copiar prisma schema para generar el cliente
+COPY prisma ./prisma/
+
+# Generar cliente de Prisma
+RUN npx prisma generate
+
+# Exponer puerto
+EXPOSE 5000
+
+# Comando por defecto para desarrollo (será sobrescrito por docker-compose)
+CMD ["npm", "run", "start:dev"]

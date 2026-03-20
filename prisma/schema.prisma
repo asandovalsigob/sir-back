@@ -1,0 +1,2078 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["adeudos_schema", "catalogos_schema", "descuentos_schema", "facturacion_schema", "global_sistema", "infracciones_schema", "padrones_schema", "pagos_schema", "public", "reincidencias_schema", "tepic_municipal"]
+}
+
+model empresa_subscripciones {
+  id_subscripcion Int @id @default(autoincrement())
+  id_empresa      Int
+
+  id_plan Int
+
+  fecha_inicio           DateTime
+  fecha_vencimiento      DateTime?
+  configuracion_especial Json?     @default("{}")
+  activa                 Boolean   @default(true)
+  empresas               empresas  @relation(fields: [id_empresa], references: [id_empresa])
+  planes                 planes    @relation(fields: [id_plan], references: [id_plan])
+
+  @@map("empresa_subscripciones")
+  @@schema("global_sistema")
+}
+
+model empresas {
+  id_empresa             Int                      @id @default(autoincrement())
+  codigo                 String                   @unique @db.VarChar(20)
+  nombre                 String                   @db.VarChar(200)
+  tipo                   String                   @db.VarChar(30)
+  configuracion          Json?                    @default("{}")
+  activa                 Boolean                  @default(true)
+  fecha_creacion         DateTime                 @default(now())
+  empresa_subscripciones empresa_subscripciones[]
+
+  @@map("empresas")
+  @@schema("global_sistema")
+}
+
+model horarios {
+  id_horario      Int             @id @default(autoincrement())
+  codigo          String          @unique @db.VarChar(20)
+  nombre          String          @db.VarChar(100)
+  descripcion     String?         @db.VarChar(200)
+  horario_semanal Json
+  tipo_horario    String?         @db.VarChar(30)
+  aplica_a_tipo   String?         @db.VarChar(30)
+  activo          Boolean         @default(true)
+  fecha_creacion  DateTime        @default(now())
+  usuario_roles   usuario_roles[]
+  usuarios        usuarios[]
+
+  @@map("horarios")
+  @@schema("global_sistema")
+}
+
+model modulo_acciones {
+  id_modulo_accion Int @id @default(autoincrement())
+  id_modulo        Int
+
+  codigo                String            @db.VarChar(100)
+  nombre                String            @db.VarChar(100)
+  descripcion           String?           @db.VarChar(200)
+  requiere_autorizacion Boolean           @default(false)
+  nivel_criticidad      String?           @db.VarChar(20)
+  orden_visualizacion   Int               @default(1)
+  activo                Boolean           @default(true)
+  modulos               modulos           @relation(fields: [id_modulo], references: [id_modulo])
+  log_actividades       log_actividades[]
+  permisos              permisos[]
+
+  @@unique([id_modulo, codigo])
+  @@map("modulo_acciones")
+  @@schema("global_sistema")
+}
+
+model modulos {
+  id_modulo           Int               @id @default(autoincrement())
+  codigo              String            @unique @db.VarChar(20)
+  nombre              String            @db.VarChar(100)
+  descripcion         String?           @db.VarChar(200)
+  icono               String?           @db.VarChar(50)
+  categoria           String?           @db.VarChar(50)
+  subcategoria        String?           @db.VarChar(100)
+  orden_visualizacion Int               @default(1)
+  activo              Boolean           @default(true)
+  path                String?           @db.VarChar(200)
+  modulo_acciones     modulo_acciones[]
+  plan_modulos        plan_modulos[]
+
+  @@map("modulos")
+  @@schema("global_sistema")
+}
+
+model plan_modulos {
+  id_plan_modulo Int @id @default(autoincrement())
+  id_plan        Int
+
+  id_modulo Int
+
+  incluido     Boolean @default(true)
+  limitaciones Json?   @default("{}")
+  modulos      modulos @relation(fields: [id_modulo], references: [id_modulo])
+  planes       planes  @relation(fields: [id_plan], references: [id_plan])
+
+  @@map("plan_modulos")
+  @@schema("global_sistema")
+}
+
+model planes {
+  id_plan                Int                      @id @default(autoincrement())
+  codigo                 String                   @unique @db.VarChar(20)
+  nombre                 String                   @db.VarChar(100)
+  descripcion            String?                  @db.VarChar(200)
+  precio                 Decimal                  @default(0.00) @db.Decimal(10, 2)
+  tipo_organizacion      String?                  @db.VarChar(30)
+  activo                 Boolean                  @default(true)
+  empresa_subscripciones empresa_subscripciones[]
+  plan_modulos           plan_modulos[]
+
+  @@map("planes")
+  @@schema("global_sistema")
+}
+
+model activity_config {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique @db.VarChar(100)
+  value       String
+  description String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @default(now()) @updatedAt
+
+  @@map("activity_config")
+  @@schema("tepic_municipal")
+}
+
+model log_actividades {
+  id_actividad Int @id @default(autoincrement())
+  id_usuario   Int
+
+  id_sesion Int?
+
+  id_modulo_accion Int
+
+  descripcion      String
+  id_rol_utilizado Int?
+
+  recurso_afectado      String?         @db.VarChar(100)
+  monto_afectado        Decimal?        @db.Decimal(15, 2)
+  resultado             String?         @default("exitoso") @db.VarChar(20)
+  requirio_autorizacion Boolean         @default(false)
+  autorizado_por        String?         @db.VarChar(26)
+  fecha_actividad       DateTime        @default(now())
+  action                String          @db.VarChar(100)
+  customer_name         String?         @db.VarChar(200)
+  details               Json?           @default("{}")
+  duration_ms           Int?
+  ip_address            String?         @db.VarChar(45)
+  is_suspicious         Boolean         @default(false)
+  payment_method        String?         @db.VarChar(50)
+  response_code         String?         @db.VarChar(10)
+  ticket_number         String?         @db.VarChar(50)
+  user_agent            String?
+  workstation           String?         @db.VarChar(50)
+  modulo_acciones       modulo_acciones @relation(fields: [id_modulo_accion], references: [id_modulo_accion])
+  roles                 roles?          @relation(fields: [id_rol_utilizado], references: [id_rol])
+  sesiones              sesiones?       @relation(fields: [id_sesion], references: [id_sesion])
+  usuarios              usuarios        @relation(fields: [id_usuario], references: [id_usuario])
+
+  @@map("log_actividades")
+  @@schema("tepic_municipal")
+}
+
+model permisos {
+  id_permiso Int @id @default(autoincrement())
+  id_rol     Int
+
+  id_modulo_accion Int
+
+  permitido                    Boolean         @default(true)
+  limitacion_monetaria         Decimal?        @db.Decimal(15, 2)
+  limitacion_horario           Json?           @default("{}")
+  limitacion_territorial       Json?           @default("{}")
+  requiere_autorizacion        Boolean         @default(false)
+  nivel_autorizacion_requerido String?         @db.VarChar(50)
+  condiciones_especiales       Json?           @default("{}")
+  activo                       Boolean         @default(true)
+  fecha_creacion               DateTime        @default(now())
+  modulo_acciones              modulo_acciones @relation(fields: [id_modulo_accion], references: [id_modulo_accion])
+  roles                        roles           @relation(fields: [id_rol], references: [id_rol])
+
+  @@unique([id_rol, id_modulo_accion])
+  @@map("permisos")
+  @@schema("tepic_municipal")
+}
+
+model roles {
+  id_rol                Int               @id @default(autoincrement())
+  codigo                String            @unique @db.VarChar(20)
+  nombre                String            @db.VarChar(100)
+  descripcion           String?           @db.VarChar(200)
+  categoria             String?           @db.VarChar(50)
+  nivel                 String?           @db.VarChar(20)
+  departamento          String?           @db.VarChar(100)
+  prioridad_orden       Int               @default(1)
+  es_rol_principal      Boolean           @default(false)
+  puede_ser_por_defecto Boolean           @default(true)
+  requiere_aprobacion   Boolean           @default(false)
+  limites_generales     Json?             @default("{}")
+  activo                Boolean           @default(true)
+  fecha_creacion        DateTime          @default(now())
+  log_actividades       log_actividades[]
+  permisos              permisos[]
+  sesiones              sesiones[]
+  usuario_roles         usuario_roles[]
+  usuarios              usuarios[]
+
+  @@map("roles")
+  @@schema("tepic_municipal")
+}
+
+model sesiones {
+  id_sesion  Int @id @default(autoincrement())
+  id_usuario Int
+
+  token         String @unique @db.VarChar(255)
+  id_rol_activo Int?
+
+  roles_disponibles      Json              @default("[]")
+  contexto_actual        Json?             @default("{}")
+  inicio_automatico      Boolean           @default(true)
+  historial_cambios      Json?             @default("[]")
+  fecha_inicio           DateTime          @default(now())
+  fecha_expira           DateTime?
+  fecha_ultima_actividad DateTime          @default(now())
+  activa                 Boolean           @default(true)
+  log_actividades        log_actividades[]
+  roles                  roles?            @relation(fields: [id_rol_activo], references: [id_rol])
+  usuarios               usuarios          @relation(fields: [id_usuario], references: [id_usuario])
+
+  @@map("sesiones")
+  @@schema("tepic_municipal")
+}
+
+model usuario_roles {
+  id_usuario_rol Int @id @default(autoincrement())
+  id_usuario     Int
+
+  id_rol Int
+
+  prioridad_usuario     Int     @default(1)
+  es_rol_principal      Boolean @default(false)
+  id_horario_especifico Int?
+
+  contexto_especifico    Json?     @default("{}")
+  fecha_inicio           DateTime
+  fecha_fin              DateTime?
+  limites_personalizados Json?     @default("{}")
+  activo                 Boolean   @default(true)
+  fecha_asignacion       DateTime  @default(now())
+  autorizado_por         String?   @db.VarChar(26)
+  horarios               horarios? @relation(fields: [id_horario_especifico], references: [id_horario])
+  roles                  roles     @relation(fields: [id_rol], references: [id_rol])
+  usuarios               usuarios  @relation(fields: [id_usuario], references: [id_usuario])
+
+  @@map("usuario_roles")
+  @@schema("tepic_municipal")
+}
+
+model usuarios {
+  id_usuario Int @id @default(autoincrement())
+  id_empresa Int
+
+  numero_empleado  String?   @unique @db.VarChar(20)
+  nombre_usuario   String    @unique @db.VarChar(50)
+  email            String    @unique @db.VarChar(100)
+  password_hash    String    @db.VarChar(255)
+  nombre           String    @db.VarChar(100)
+  apellido_paterno String    @db.VarChar(100)
+  apellido_materno String?   @db.VarChar(100)
+  curp             String?   @unique @db.VarChar(18)
+  rfc              String?   @db.VarChar(13)
+  departamento     String?   @db.VarChar(100)
+  puesto           String?   @db.VarChar(100)
+  nivel            String?   @db.VarChar(20)
+  fecha_ingreso    DateTime?
+  id_horario_base  Int
+
+  id_rol_por_defecto Int?
+
+  telefono                  String?                     @db.VarChar(15)
+  extension                 String?                     @db.VarChar(10)
+  activo                    Boolean                     @default(true)
+  fecha_creacion            DateTime                    @default(now())
+  jwt_secret                String                      @db.VarChar(255)
+  telefono_secundario       String?                     @db.VarChar(15)
+  celular                   String?                     @db.VarChar(15)
+  assistant_alerts          assistant_alerts[]
+  assistant_user_activities assistant_user_activities[]
+  log_actividades           log_actividades[]
+  sesiones                  sesiones[]
+  usuario_roles             usuario_roles[]
+  oficiales                 oficiales[]
+  horarios                  horarios                    @relation(fields: [id_horario_base], references: [id_horario])
+  roles                     roles?                      @relation(fields: [id_rol_por_defecto], references: [id_rol])
+
+  @@map("usuarios")
+  @@schema("tepic_municipal")
+}
+
+model ley_ingresos {
+  idLeyIngresos            Int      @id @default(autoincrement()) @map("id_ley_ingresos")
+  anioVigencia             Int      @unique @map("anio_vigencia")
+  numeroLey                String   @map("numero_ley") @db.VarChar(50)
+  fechaAprobacion          DateTime @map("fecha_aprobacion") @db.Date
+  fechaPublicacion         DateTime @map("fecha_publicacion") @db.Date
+  fechaInicioVigencia      DateTime @map("fecha_inicio_vigencia") @db.Date
+  fechaFinVigencia         DateTime @map("fecha_fin_vigencia") @db.Date
+  numeroGacetaMunicipal    String?  @map("numero_gaceta_municipal") @db.VarChar(100)
+  numeroSesionCabildo      String?  @map("numero_sesion_cabildo") @db.VarChar(50)
+  numeroActaCabildo        String?  @map("numero_acta_cabildo") @db.VarChar(50)
+  esVigente                Boolean  @default(false) @map("es_vigente")
+  activa                   Boolean  @default(true)
+  fechaRegistro            DateTime @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  articulos_ley_ingresos articulos_ley_ingresos[]
+  conceptos_adeudo       conceptos_adeudo[]
+
+  @@index([esVigente])
+  @@index([anioVigencia])
+  @@map("ley_ingresos")
+  @@schema("catalogos_schema")
+}
+
+model articulos_ley_ingresos {
+  idArticuloLey Int @id @default(autoincrement()) @map("id_articulo_ley")
+  idLeyIngresos Int @map("id_ley_ingresos")
+
+  numeroArticulo           String   @map("numero_articulo") @db.VarChar(20)
+  fraccion                 String?  @db.VarChar(20)
+  inciso                   String?  @db.VarChar(10)
+  parrafo                  String?  @db.VarChar(10)
+  titulo                   String?  @db.VarChar(200)
+  textoCompleto            String   @map("texto_completo")
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  ley_ingresos     ley_ingresos       @relation(fields: [idLeyIngresos], references: [idLeyIngresos])
+  conceptos_adeudo conceptos_adeudo[]
+
+  @@unique([idLeyIngresos, numeroArticulo, fraccion, inciso, parrafo])
+  @@index([idLeyIngresos])
+  @@index([numeroArticulo])
+  @@map("articulos_ley_ingresos")
+  @@schema("catalogos_schema")
+}
+
+model valores_uma {
+  idValorUma               Int       @id @default(autoincrement()) @map("id_valor_uma")
+  anio                     Int       @unique
+  valorDiario              Decimal   @map("valor_diario") @db.Decimal(8, 2)
+  valorMensual             Decimal   @map("valor_mensual") @db.Decimal(10, 2)
+  valorAnual               Decimal   @map("valor_anual") @db.Decimal(12, 2)
+  fechaVigencia            DateTime  @map("fecha_vigencia") @db.Date
+  esVigente                Boolean   @default(false) @map("es_vigente")
+  diarioOficial            String?   @map("diario_oficial") @db.VarChar(100)
+  fechaPublicacionDOF      DateTime? @map("fecha_publicacion_d_o_f") @db.Date
+  fechaRegistro            DateTime  @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion DateTime  @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int       @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  conceptos_adeudo conceptos_adeudo[]
+  detalles_pago    detalles_pago[]
+
+  @@index([esVigente])
+  @@index([anio])
+  @@map("valores_uma")
+  @@schema("catalogos_schema")
+}
+
+model tipos_adeudo {
+  idTipoAdeudo             Int      @id @default(autoincrement()) @map("id_tipo_adeudo")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?
+  clasificacionIngreso     String   @map("clasificacion_ingreso") @db.VarChar(50)
+  cuentaContable           String?  @map("cuenta_contable") @db.VarChar(20)
+  permiteDescuentos        Boolean  @default(true) @map("permite_descuentos")
+  permiteReincidencia      Boolean  @default(false) @map("permite_reincidencia")
+  requiereVehiculo         Boolean  @default(false) @map("requiere_vehiculo")
+  requierePropiedad        Boolean  @default(false) @map("requiere_propiedad")
+  requiereNegocio          Boolean  @default(false) @map("requiere_negocio")
+  generaRecargos           Boolean  @default(true) @map("genera_recargos")
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  adeudos               adeudos[]
+  conceptos_adeudo      conceptos_adeudo[]
+  pagos                 pagos[]
+  tipo_adeudo_descuento tipo_adeudo_descuento[]
+
+  @@index([clasificacionIngreso])
+  @@index([codigo])
+  @@map("tipos_adeudo")
+  @@schema("catalogos_schema")
+}
+
+model estados_adeudo {
+  idEstado                 Int      @id @default(autoincrement()) @map("id_estado")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?
+  esEstadoFinal            Boolean  @default(false) @map("es_estado_final")
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  adeudos      adeudos[]
+  infracciones infracciones[]
+
+  @@index([codigo])
+  @@map("estados_adeudo")
+  @@schema("catalogos_schema")
+}
+
+model estados_retiro {
+  idEstadoRetiro           Int      @id @default(autoincrement()) @map("id_estado_retiro")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  @@index([codigo])
+  @@map("estados_retiro")
+  @@schema("catalogos_schema")
+}
+
+model fundamentos_legales {
+  idFundamento             Int      @id @default(autoincrement()) @map("id_fundamento")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(200)
+  descripcion              String?
+  articuloCompleto         String?  @map("articulo_completo")
+  tipoFundamento           String   @map("tipo_fundamento") @db.VarChar(50)
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  conceptos_adeudo conceptos_adeudo[]
+  retiros          retiros[]
+
+  @@index([codigo])
+  @@index([tipoFundamento])
+  @@map("fundamentos_legales")
+  @@schema("catalogos_schema")
+}
+
+model conceptos_adeudo {
+  idConcepto   Int @id @default(autoincrement()) @map("id_concepto")
+  idTipoAdeudo Int @map("id_tipo_adeudo")
+
+  idLeyIngresos Int @map("id_ley_ingresos")
+
+  idArticuloLey Int @map("id_articulo_ley")
+
+  codigo          String  @db.VarChar(20)
+  nombre          String  @db.VarChar(200)
+  descripcion     String?
+  periodoVigencia Int     @map("periodo_vigencia")
+  tipoCalculo     String  @map("tipo_calculo") @db.VarChar(20)
+  idValorUma      Int?    @map("id_valor_uma")
+
+  umaMinimo          Decimal? @map("uma_minimo") @db.Decimal(8, 2)
+  umaMaximo          Decimal? @map("uma_maximo") @db.Decimal(8, 2)
+  montoFijo          Decimal? @map("monto_fijo") @db.Decimal(10, 2)
+  porcentaje         Decimal? @db.Decimal(5, 4)
+  montoMinimo        Decimal? @map("monto_minimo") @db.Decimal(10, 2)
+  montoMaximo        Decimal? @map("monto_maximo") @db.Decimal(10, 2)
+  unidadMedida       String?  @map("unidad_medida") @db.VarChar(50)
+  tarifaPorUnidad    Decimal? @map("tarifa_por_unidad") @db.Decimal(10, 4)
+  diasPrescripcion   Int      @default(365) @map("dias_prescripcion")
+  porcentajeRecargos Decimal  @default(2) @map("porcentaje_recargos") @db.Decimal(5, 2)
+  idFundamentoLegal  Int      @map("id_fundamento_legal")
+
+  vigente                  Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  aplica_uma_min              Boolean?
+  es_capturable               Boolean?
+  adeudo_conceptos            adeudo_conceptos[]
+  articulos_ley_ingresos      articulos_ley_ingresos        @relation(fields: [idArticuloLey], references: [idArticuloLey])
+  fundamentos_legales         fundamentos_legales           @relation(fields: [idFundamentoLegal], references: [idFundamento])
+  ley_ingresos                ley_ingresos                  @relation(fields: [idLeyIngresos], references: [idLeyIngresos])
+  tipos_adeudo                tipos_adeudo                  @relation(fields: [idTipoAdeudo], references: [idTipoAdeudo])
+  valores_uma                 valores_uma?                  @relation(fields: [idValorUma], references: [idValorUma])
+  concepto_descuento          concepto_descuento[]
+  infraccion_conceptos        infraccion_conceptos[]
+  configuracion_reincidencias configuracion_reincidencias[]
+
+  @@unique([codigo, periodoVigencia])
+  @@index([idTipoAdeudo])
+  @@index([idLeyIngresos])
+  @@index([idArticuloLey])
+  @@index([idValorUma])
+  @@index([periodoVigencia])
+  @@index([tipoCalculo])
+  @@map("conceptos_adeudo")
+  @@schema("catalogos_schema")
+}
+
+model oficiales {
+  idOficial                Int      @id @default(autoincrement()) @map("id_oficial")
+  numeroOficial            String   @unique @map("numero_oficial") @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  apellidoPaterno          String   @map("apellido_paterno") @db.VarChar(100)
+  apellidoMaterno          String?  @map("apellido_materno") @db.VarChar(100)
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+    idUsuario                Int?    @map("id_usuario")
+    usuarios                 usuarios? @relation(fields: [idUsuario], references: [id_usuario])
+
+  infracciones           infracciones[]
+  retiros_oficial_retiro retiros[]      @relation("OficialRetiro")
+
+  @@index([numeroOficial])
+  @@map("oficiales")
+  @@schema("catalogos_schema")
+}
+
+model patrullas {
+  idPatrulla               Int      @id @default(autoincrement()) @map("id_patrulla")
+  numeroPatrulla           String   @unique @map("numero_patrulla") @db.VarChar(20)
+  placas                   String?  @db.VarChar(20)
+  modelo                   String?  @db.VarChar(50)
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  infracciones infracciones[]
+
+  @@index([numeroPatrulla])
+  @@map("patrullas")
+  @@schema("catalogos_schema")
+}
+
+model marcas_vehiculo {
+  idMarca                  Int      @id @default(autoincrement()) @map("id_marca")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  submarcas_vehiculo               submarcas_vehiculo[]
+  vehiculos_infraccion_normalizada vehiculos_infraccion[] @relation("MarcaNormalizada")
+  vehiculos_oficiales              vehiculos_oficiales[]
+
+  @@index([codigo])
+  @@index([nombre])
+  @@map("marcas_vehiculo")
+  @@schema("catalogos_schema")
+}
+
+model submarcas_vehiculo {
+  idSubmarca Int @id @default(autoincrement()) @map("id_submarca")
+  idMarca    Int @map("id_marca")
+
+  codigo                   String   @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  modelos_vehiculo                 modelos_vehiculo[]
+  marcas_vehiculo                  marcas_vehiculo        @relation(fields: [idMarca], references: [idMarca])
+  vehiculos_infraccion_normalizada vehiculos_infraccion[] @relation("SubmarcaNormalizada")
+  vehiculos_oficiales              vehiculos_oficiales[]
+
+  @@unique([idMarca, codigo])
+  @@index([idMarca])
+  @@index([codigo])
+  @@map("submarcas_vehiculo")
+  @@schema("catalogos_schema")
+}
+
+model modelos_vehiculo {
+  idModelo   Int @id @default(autoincrement()) @map("id_modelo")
+  idSubmarca Int @map("id_submarca")
+
+  codigo                   String   @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  submarcas_vehiculo               submarcas_vehiculo     @relation(fields: [idSubmarca], references: [idSubmarca])
+  vehiculos_infraccion_normalizado vehiculos_infraccion[] @relation("ModeloNormalizado")
+  vehiculos_oficiales              vehiculos_oficiales[]
+
+  @@unique([idSubmarca, codigo])
+  @@index([idSubmarca])
+  @@index([codigo])
+  @@map("modelos_vehiculo")
+  @@schema("catalogos_schema")
+}
+
+model anios_vehiculo {
+  idAnio                   Int      @id @default(autoincrement()) @map("id_anio")
+  anio                     Int      @unique
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  vehiculos_infraccion_normalizado vehiculos_infraccion[] @relation("AnioNormalizado")
+  vehiculos_oficiales              vehiculos_oficiales[]
+
+  @@index([anio])
+  @@map("anios_vehiculo")
+  @@schema("catalogos_schema")
+}
+
+model colores_vehiculo {
+  idColor                  Int      @id @default(autoincrement()) @map("id_color")
+  codigo                   String   @unique @db.VarChar(10)
+  nombre                   String   @db.VarChar(50)
+  codigoHex                String?  @map("codigo_hex") @db.VarChar(7)
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  vehiculos_infraccion_normalizado vehiculos_infraccion[] @relation("ColorNormalizado")
+  vehiculos_oficiales              vehiculos_oficiales[]
+
+  @@index([codigo])
+  @@index([nombre])
+  @@map("colores_vehiculo")
+  @@schema("catalogos_schema")
+}
+
+model tipos_vehiculo {
+  idTipoVehiculo           Int      @id @default(autoincrement()) @map("id_tipo_vehiculo")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?
+  requiereLicenciaEspecial Boolean  @default(false) @map("requiere_licencia_especial")
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  vehiculos_infraccion_normalizado vehiculos_infraccion[] @relation("TipoVehiculoNormalizado")
+  vehiculos_oficiales              vehiculos_oficiales[]
+
+  @@index([codigo])
+  @@index([nombre])
+  @@map("tipos_vehiculo")
+  @@schema("catalogos_schema")
+}
+
+model usos_vehiculo {
+  idUsoVehiculo            Int      @id @default(autoincrement()) @map("id_uso_vehiculo")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?
+  requierePermisoEspecial  Boolean  @default(false) @map("requiere_permiso_especial")
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  vehiculos_oficiales                  vehiculos_oficiales[]
+  vehiculos_infraccion_uso_normalizado vehiculos_infraccion[] @relation("UsoVehiculoNormalizado")
+
+  @@index([codigo])
+  @@index([nombre])
+  @@map("usos_vehiculo")
+  @@schema("catalogos_schema")
+}
+
+model entidades_federativas {
+  idEntidad                Int      @id @default(autoincrement()) @map("id_entidad")
+  codigo                   String   @unique @db.VarChar(5)
+  nombre                   String   @db.VarChar(100)
+  abreviacion              String?  @db.VarChar(10)
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  vehiculos_oficiales vehiculos_oficiales[]
+
+  @@index([codigo])
+  @@index([nombre])
+  @@map("entidades_federativas")
+  @@schema("catalogos_schema")
+}
+
+model estados {
+  idEstado                        Int                    @id @default(autoincrement()) @map("id_estado")
+  nombreEstado                    String                 @unique @map("nombre_estado") @db.VarChar(100)
+  claveEstado                     String                 @unique @map("clave_estado") @db.VarChar(5)
+  abreviatura                     String?                @db.VarChar(10)
+  activo                          Boolean                @default(true)
+  fechaRegistro                   DateTime               @default(now()) @map("fecha_registro")
+  vehiculos_infraccion_expedicion vehiculos_infraccion[] @relation("EstadoExpedicion")
+
+  @@index([claveEstado])
+  @@index([nombreEstado])
+  @@map("estados")
+  @@schema("catalogos_schema")
+}
+
+model objetos_retiro {
+  idObjetoRetiro           Int      @id @default(autoincrement()) @map("id_objeto_retiro")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?
+  requiereInventario       Boolean  @default(true) @map("requiere_inventario")
+  requiereYarda            Boolean  @default(false) @map("requiere_yarda")
+  requiereGrua             Boolean  @default(false) @map("requiere_grua")
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  retiros retiros[]
+
+  @@index([codigo])
+  @@map("objetos_retiro")
+  @@schema("catalogos_schema")
+}
+
+model yardas {
+  idYarda                  Int      @id @default(autoincrement()) @map("id_yarda")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  direccion                String?
+  telefono                 String?  @db.VarChar(20)
+  encargado                String?  @db.VarChar(100)
+  capacidadMaxima          Int?     @map("capacidad_maxima")
+  tarifaDiaria             Decimal? @map("tarifa_diaria") @db.Decimal(8, 2)
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  retiros retiros[]
+
+  @@index([codigo])
+  @@index([activo])
+  @@map("yardas")
+  @@schema("catalogos_schema")
+}
+
+model gruas {
+  idGrua                   Int      @id @default(autoincrement()) @map("id_grua")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  placas                   String?  @db.VarChar(20)
+  operador                 String?  @db.VarChar(100)
+  telefono                 String?  @db.VarChar(20)
+  capacidadToneladas       Decimal? @map("capacidad_toneladas") @db.Decimal(5, 2)
+  tarifaServicio           Decimal? @map("tarifa_servicio") @db.Decimal(8, 2)
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  retiros retiros[]
+
+  @@index([codigo])
+  @@index([placas])
+  @@index([activo])
+  @@map("gruas")
+  @@schema("catalogos_schema")
+}
+
+model canales_registro {
+  idCanalRegistro          Int      @id @default(autoincrement()) @map("id_canal_registro")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?
+  tipoCanal                String   @map("tipo_canal") @db.VarChar(30)
+  requiereSincronizacion   Boolean  @default(false) @map("requiere_sincronizacion")
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  infracciones infracciones[]
+
+  @@index([codigo])
+  @@index([tipoCanal])
+  @@map("canales_registro")
+  @@schema("catalogos_schema")
+}
+
+model clasificacion_licencia {
+  idClasificacionLicencia  Int      @id @default(autoincrement()) @map("id_clasificacion_licencia")
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  infractores_no_registrados infractores_no_registrados[]
+
+  @@map("clasificacion_licencia")
+  @@schema("catalogos_schema")
+}
+
+model categorias_evidencia {
+  idCategoriaEvidencia     Int      @id @default(autoincrement()) @map("id_categoria_evidencia")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?  @db.VarChar(250)
+  esPublico                Boolean  @default(false) @map("es_publico")
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  evidencias_infraccion evidencias_infraccion[]
+
+  @@index([codigo])
+  @@index([activo])
+  @@map("categorias_evidencia")
+  @@schema("catalogos_schema")
+}
+
+model terminales {
+  idTerminal      Int     @id @default(autoincrement()) @map("id_terminal")
+  codigo          String  @unique @db.VarChar(20)
+  nombre          String  @db.VarChar(100)
+  descripcion     String?
+  tipoTerminal    String  @map("tipo_terminal") @db.VarChar(30)
+  numeroSerie     String? @map("numero_serie") @db.VarChar(100)
+  macAddress      String? @map("mac_address") @db.VarChar(17)
+  ipAsignada      String? @map("ip_asignada") @db.VarChar(15)
+  ubicacionFisica String? @map("ubicacion_fisica") @db.VarChar(200)
+  idCaja          Int?    @map("id_caja")
+
+  idUsuarioAsignado Int? @map("id_usuario_asignado")
+
+  activa                   Boolean   @default(true)
+  fechaUltimaConexion      DateTime? @map("fecha_ultima_conexion")
+  fechaCreacion            DateTime  @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime  @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int       @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  infracciones infracciones[]
+  pagos        pagos[]
+
+  @@index([codigo])
+  @@index([tipoTerminal])
+  @@index([numeroSerie])
+  @@index([idCaja])
+  @@index([idUsuarioAsignado])
+  @@index([activa])
+  @@map("terminales")
+  @@schema("catalogos_schema")
+}
+
+model contribuyentes {
+  idContribuyente          Int       @id @default(autoincrement()) @map("id_contribuyente")
+  cuentaMX                 String?   @unique @map("cuenta_m_x") @db.VarChar(100)
+  tokenLlaveMexico         String?   @map("token_llave_mexico")
+  tipoPersona              String    @map("tipo_persona") @db.VarChar(10)
+  nombre                   String?   @db.VarChar(100)
+  apellidoPaterno          String?   @map("apellido_paterno") @db.VarChar(100)
+  apellidoMaterno          String?   @map("apellido_materno") @db.VarChar(100)
+  razonSocial              String?   @map("razon_social") @db.VarChar(300)
+  fechaNacimiento          DateTime? @map("fecha_nacimiento") @db.Date
+  genero                   String?   @db.VarChar(10)
+  curp                     String?   @db.VarChar(18)
+  rfc                      String?   @db.VarChar(13)
+  activo                   Boolean   @default(true)
+  fechaRegistro            DateTime  @default(now()) @map("fecha_registro")
+  fechaActualizacion       DateTime  @default(now()) @map("fecha_actualizacion")
+  fechaUltimaActualizacion DateTime  @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int       @map("id_usuario_creacion")
+
+  idUsuarioActualizacion Int? @map("id_usuario_actualizacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  adeudos                       adeudos[]
+  receptores_facturacion        receptores_facturacion[]
+  infracciones                  infracciones[]
+  contactos_contribuyentes      contactos_contribuyentes[]
+  datos_fiscales_contribuyentes datos_fiscales_contribuyentes?
+  direcciones_contribuyentes    direcciones_contribuyentes[]
+  vehiculos_oficiales           vehiculos_oficiales[]
+  pagos                         pagos[]
+
+  @@index([cuentaMX])
+  @@index([rfc])
+  @@index([curp])
+  @@index([nombre, apellidoPaterno, apellidoMaterno])
+  @@index([razonSocial])
+  @@index([rfc, curp])
+  @@map("contribuyentes")
+  @@schema("padrones_schema")
+}
+
+model datos_fiscales_contribuyentes {
+  idDatosFiscales          Int       @id @default(autoincrement()) @map("id_datos_fiscales")
+  idContribuyente          Int       @unique @map("id_contribuyente")
+  regimenFiscal            String?   @map("regimen_fiscal") @db.VarChar(10)
+  actividadEconomica       String?   @map("actividad_economica") @db.VarChar(200)
+  fechaInicioOperaciones   DateTime? @map("fecha_inicio_operaciones") @db.Date
+  estatusSAT               String?   @map("estatus_s_a_t") @db.VarChar(20)
+  fechaUltimaValidacionSAT DateTime? @map("fecha_ultima_validacion_s_a_t")
+  respuestaValidacionSAT   Json?     @map("respuesta_validacion_s_a_t")
+  fechaRegistro            DateTime  @default(now()) @map("fecha_registro")
+  fechaActualizacion       DateTime  @default(now()) @map("fecha_actualizacion")
+  fechaUltimaActualizacion DateTime  @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int       @map("id_usuario_creacion")
+
+  idUsuarioActualizacion Int? @map("id_usuario_actualizacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  contribuyentes contribuyentes @relation(fields: [idContribuyente], references: [idContribuyente])
+
+  @@index([idContribuyente])
+  @@index([regimenFiscal])
+  @@index([estatusSAT])
+  @@map("datos_fiscales_contribuyentes")
+  @@schema("padrones_schema")
+}
+
+model direcciones_contribuyentes {
+  idDireccion     Int @id @default(autoincrement()) @map("id_direccion")
+  idContribuyente Int @map("id_contribuyente")
+
+  tipoDireccion            String   @map("tipo_direccion") @db.VarChar(20)
+  calle                    String?  @db.VarChar(200)
+  numeroExterior           String?  @map("numero_exterior") @db.VarChar(20)
+  numeroInterior           String?  @map("numero_interior") @db.VarChar(20)
+  colonia                  String?  @db.VarChar(100)
+  municipio                String?  @db.VarChar(100)
+  estado                   String?  @db.VarChar(100)
+  codigoPostal             String?  @map("codigo_postal") @db.VarChar(10)
+  pais                     String?  @default("México") @db.VarChar(50)
+  referencias              String?
+  esPrincipal              Boolean  @default(false) @map("es_principal")
+  fechaRegistro            DateTime @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  contribuyentes contribuyentes @relation(fields: [idContribuyente], references: [idContribuyente])
+
+  @@index([idContribuyente])
+  @@index([tipoDireccion])
+  @@map("direcciones_contribuyentes")
+  @@schema("padrones_schema")
+}
+
+model contactos_contribuyentes {
+  idContacto      Int @id @default(autoincrement()) @map("id_contacto")
+  idContribuyente Int @map("id_contribuyente")
+
+  tipoContacto             String    @map("tipo_contacto") @db.VarChar(20)
+  valorContacto            String    @map("valor_contacto") @db.VarChar(100)
+  esPrincipal              Boolean   @default(false) @map("es_principal")
+  validado                 Boolean   @default(false)
+  fechaValidacion          DateTime? @map("fecha_validacion")
+  fechaRegistro            DateTime  @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion DateTime  @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int       @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  contribuyentes contribuyentes @relation(fields: [idContribuyente], references: [idContribuyente])
+
+  @@index([idContribuyente])
+  @@index([tipoContacto, valorContacto])
+  @@map("contactos_contribuyentes")
+  @@schema("padrones_schema")
+}
+
+model vehiculos_oficiales {
+  idVehiculoOficial Int  @id @default(autoincrement()) @map("id_vehiculo_oficial")
+  idContribuyente   Int? @map("id_contribuyente")
+
+  placaVehiculo String  @unique @map("placa_vehiculo") @db.VarChar(20)
+  vin           String? @db.VarChar(17)
+  numeroSerie   String? @map("numero_serie") @db.VarChar(50)
+  numeroMotor   String? @map("numero_motor") @db.VarChar(50)
+  idMarca       Int?    @map("id_marca")
+
+  idSubmarca Int? @map("id_submarca")
+
+  idModelo Int? @map("id_modelo")
+
+  idAnio Int? @map("id_anio")
+
+  idColor Int? @map("id_color")
+
+  idTipoVehiculo Int? @map("id_tipo_vehiculo")
+
+  idUsoVehiculo Int? @map("id_uso_vehiculo")
+
+  idEntidadExpedicion Int? @map("id_entidad_expedicion")
+
+  vigenciaDocumento        DateTime? @map("vigencia_documento") @db.Date
+  numeroTarjetaCirculacion String?   @map("numero_tarjeta_circulacion") @db.VarChar(50)
+  activo                   Boolean   @default(true)
+  observaciones            String?
+  fechaRegistro            DateTime  @default(now()) @map("fecha_registro")
+  fechaActualizacion       DateTime  @default(now()) @map("fecha_actualizacion")
+  fechaUltimaActualizacion DateTime  @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int       @map("id_usuario_creacion")
+
+  idUsuarioActualizacion Int? @map("id_usuario_actualizacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  infracciones          infracciones[]
+  anios_vehiculo        anios_vehiculo?        @relation(fields: [idAnio], references: [idAnio])
+  colores_vehiculo      colores_vehiculo?      @relation(fields: [idColor], references: [idColor])
+  contribuyentes        contribuyentes?        @relation(fields: [idContribuyente], references: [idContribuyente])
+  entidades_federativas entidades_federativas? @relation(fields: [idEntidadExpedicion], references: [idEntidad])
+  marcas_vehiculo       marcas_vehiculo?       @relation(fields: [idMarca], references: [idMarca])
+  modelos_vehiculo      modelos_vehiculo?      @relation(fields: [idModelo], references: [idModelo])
+  submarcas_vehiculo    submarcas_vehiculo?    @relation(fields: [idSubmarca], references: [idSubmarca])
+  tipos_vehiculo        tipos_vehiculo?        @relation(fields: [idTipoVehiculo], references: [idTipoVehiculo])
+  usos_vehiculo         usos_vehiculo?         @relation(fields: [idUsoVehiculo], references: [idUsoVehiculo])
+
+  @@index([placaVehiculo])
+  @@index([vin])
+  @@index([numeroSerie])
+  @@index([numeroMotor])
+  @@index([idContribuyente])
+  @@index([idMarca, idSubmarca, idModelo])
+  @@index([placaVehiculo, vin])
+  @@map("vehiculos_oficiales")
+  @@schema("padrones_schema")
+}
+
+model adeudos {
+  idAdeudo     Int    @id @default(autoincrement()) @map("id_adeudo")
+  folio        String @unique @db.VarChar(50)
+  idTipoAdeudo Int    @map("id_tipo_adeudo")
+
+  idContribuyente Int @map("id_contribuyente")
+
+  tipoOrigen String @map("tipo_origen") @db.VarChar(20)
+  idOrigen   Int    @map("id_origen")
+
+  fechaGeneracion       DateTime  @map("fecha_generacion")
+  periodoFacturado      String?   @map("periodo_facturado") @db.VarChar(20)
+  fechaVencimiento      DateTime? @map("fecha_vencimiento") @db.Date
+  valorBase             Decimal?  @map("valor_base") @db.Decimal(12, 2)
+  unidadesMedida        Decimal?  @map("unidades_medida") @db.Decimal(10, 2)
+  parametrosCalculoJSON Json?     @map("parametros_calculo_j_s_o_n")
+  idEstado              Int       @map("id_estado")
+
+  fechaPrescripcion DateTime? @map("fecha_prescripcion") @db.Date
+  motivoCancelacion String?   @map("motivo_cancelacion")
+  fechaCancelacion  DateTime? @map("fecha_cancelacion")
+  idUsuarioCancelo  Int?      @map("id_usuario_cancelo")
+
+  observaciones            String?
+  fechaRegistro            DateTime @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  adeudo_conceptos     adeudo_conceptos[]
+  contribuyentes       contribuyentes         @relation(fields: [idContribuyente], references: [idContribuyente])
+  estados_adeudo       estados_adeudo         @relation(fields: [idEstado], references: [idEstado])
+  tipos_adeudo         tipos_adeudo           @relation(fields: [idTipoAdeudo], references: [idTipoAdeudo])
+  descuentos_aplicados descuentos_aplicados[]
+  detalles_pago        detalles_pago?
+
+  @@index([folio])
+  @@index([idTipoAdeudo])
+  @@index([idContribuyente])
+  @@index([fechaGeneracion])
+  @@index([fechaVencimiento])
+  @@index([idEstado])
+  @@index([tipoOrigen, idOrigen])
+  @@index([fechaCancelacion])
+  @@index([idContribuyente, idEstado])
+  @@index([idTipoAdeudo, idEstado])
+  @@index([fechaGeneracion, idEstado])
+  @@map("adeudos")
+  @@schema("adeudos_schema")
+}
+
+model adeudo_conceptos {
+  idAdeudoConcepto Int @id @default(autoincrement()) @map("id_adeudo_concepto")
+  idAdeudo         Int @map("id_adeudo")
+
+  idConcepto Int @map("id_concepto")
+
+  umaAplicada              Decimal? @map("uma_aplicada") @db.Decimal(8, 2)
+  montoFijoAplicado        Decimal? @map("monto_fijo_aplicado") @db.Decimal(10, 2)
+  porcentajeAplicado       Decimal? @map("porcentaje_aplicado") @db.Decimal(5, 4)
+  unidadesAplicadas        Decimal? @map("unidades_aplicadas") @db.Decimal(10, 2)
+  tarifaAplicada           Decimal? @map("tarifa_aplicada") @db.Decimal(10, 4)
+  montoCalculado           Decimal  @map("monto_calculado") @db.Decimal(12, 2)
+  observaciones            String?
+  fechaAplicacion          DateTime @default(now()) @map("fecha_aplicacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  adeudos          adeudos          @relation(fields: [idAdeudo], references: [idAdeudo])
+  conceptos_adeudo conceptos_adeudo @relation(fields: [idConcepto], references: [idConcepto])
+
+  @@index([idAdeudo])
+  @@index([idConcepto])
+  @@index([idAdeudo, idConcepto])
+  @@map("adeudo_conceptos")
+  @@schema("adeudos_schema")
+}
+
+model tipos_infraccion {
+  idTipoInfraccion         Int      @id @default(autoincrement()) @map("id_tipo_infraccion")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?
+  requiereVehiculo         Boolean  @map("requiere_vehiculo")
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  infracciones infracciones[]
+
+  @@index([codigo])
+  @@map("tipos_infraccion")
+  @@schema("infracciones_schema")
+}
+
+model direcciones_infracciones {
+  idDireccionInfraccion    Int      @id @default(autoincrement()) @map("id_direccion_infraccion")
+  calle                    String?  @db.VarChar(200)
+  numeroExterior           String?  @map("numero_exterior") @db.VarChar(20)
+  colonia                  String?  @db.VarChar(100)
+  municipio                String?  @db.VarChar(100)
+  estado                   String?  @db.VarChar(100)
+  codigoPostal             String?  @map("codigo_postal") @db.VarChar(10)
+  entreCalle1              String?  @map("entre_calle1") @db.VarChar(200)
+  entreCalle2              String?  @map("entre_calle2") @db.VarChar(200)
+  referencias              String?
+  latitud                  Decimal? @db.Decimal(10, 8)
+  longitud                 Decimal? @db.Decimal(11, 8)
+  fechaRegistro            DateTime @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  infracciones infracciones[]
+
+  @@index([latitud, longitud])
+  @@index([colonia])
+  @@index([calle])
+  @@map("direcciones_infracciones")
+  @@schema("infracciones_schema")
+}
+
+model infractores_no_registrados {
+  idInfractorNoRegistrado  Int      @id @default(autoincrement()) @map("id_infractor_no_registrado")
+  nombreCompleto           String   @map("nombre_completo") @db.VarChar(300)
+  telefono                 String?  @db.VarChar(20)
+  correo                   String?  @db.VarChar(100)
+  tipoIdentificacion       String?  @map("tipo_identificacion") @db.VarChar(50)
+  numeroIdentificacion     String?  @map("numero_identificacion") @db.VarChar(50)
+  fechaRegistro            DateTime @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  idClasificacionLicencia  Int?      @map("id_clasificacion_licencia")
+  fechaExpiracionLicencia  DateTime? @map("fecha_expiracion_licencia")
+
+  infracciones            infracciones[]
+  clasificacion_licencia  clasificacion_licencia? @relation(fields: [idClasificacionLicencia], references: [idClasificacionLicencia])
+
+  @@index([nombreCompleto])
+  @@index([tipoIdentificacion, numeroIdentificacion])
+  @@index([idClasificacionLicencia])
+  @@map("infractores_no_registrados")
+  @@schema("infracciones_schema")
+}
+
+model vehiculos_infraccion {
+  idVehiculoInfraccion  Int     @id @default(autoincrement()) @map("id_vehiculo_infraccion")
+  tipoIdentificacion    String  @map("tipo_identificacion") @db.VarChar(20)
+  placaCapturada        String? @map("placa_capturada") @db.VarChar(20)
+  numeroPermiso         String? @map("numero_permiso") @db.VarChar(50)
+  numeroEconomico       String? @map("numero_economico") @db.VarChar(50)
+  marcaCapturada        String? @map("marca_capturada") @db.VarChar(100)
+  submarcaCapturada     String? @map("submarca_capturada") @db.VarChar(100)
+  modeloCapturado       String? @map("modelo_capturado") @db.VarChar(100)
+  anioCapturado         Int?    @map("anio_capturado")
+  colorCapturado        String? @map("color_capturado") @db.VarChar(50)
+  tipoVehiculoCapturado String? @map("tipo_vehiculo_capturado") @db.VarChar(50)
+  vin                   String? @db.VarChar(17)
+  anioPermiso           Int?    @map("anio_permiso")
+  lugarExpedicion       String? @map("lugar_expedicion") @db.VarChar(100)
+  tipoServicio          String? @map("tipo_servicio") @db.VarChar(20)
+  usoVehiculoCapturado  String? @map("uso_vehiculo_capturado") @db.VarChar(100)
+    propietarioVehiculo    String? @map("propietario_vehiculo") @db.VarChar(200) // Nuevo campo
+  // Campos normalizados
+  idMarcaNormalizada    Int?    @map("id_marca_normalizada")
+
+  idSubmarcaNormalizada Int? @map("id_submarca_normalizada")
+
+  idModeloNormalizado Int? @map("id_modelo_normalizado")
+
+  idAnioNormalizado Int? @map("id_anio_normalizado")
+
+  idColorNormalizado Int? @map("id_color_normalizado")
+
+  idTipoVehiculoNormalizado Int? @map("id_tipo_vehiculo_normalizado")
+
+  idUsoVehiculoNormalizado Int? @map("id_uso_vehiculo_normalizado")
+
+  idEstadoExpedicion Int? @map("id_estado_expedicion")
+
+  estadoNormalizacion      String?  @default("pendiente") @map("estado_normalizacion") @db.VarChar(20)
+  fechaRegistro            DateTime @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  observaciones                  String?
+  infracciones                   infracciones[]
+  anios_vehiculo_normalizado     anios_vehiculo?     @relation("AnioNormalizado", fields: [idAnioNormalizado], references: [idAnio])
+  colores_vehiculo_normalizado   colores_vehiculo?   @relation("ColorNormalizado", fields: [idColorNormalizado], references: [idColor])
+  marcas_vehiculo_normalizada    marcas_vehiculo?    @relation("MarcaNormalizada", fields: [idMarcaNormalizada], references: [idMarca])
+  modelos_vehiculo_normalizado   modelos_vehiculo?   @relation("ModeloNormalizado", fields: [idModeloNormalizado], references: [idModelo])
+  submarcas_vehiculo_normalizada submarcas_vehiculo? @relation("SubmarcaNormalizada", fields: [idSubmarcaNormalizada], references: [idSubmarca])
+  tipos_vehiculo_normalizado     tipos_vehiculo?     @relation("TipoVehiculoNormalizado", fields: [idTipoVehiculoNormalizado], references: [idTipoVehiculo])
+  usos_vehiculo_normalizado      usos_vehiculo?      @relation("UsoVehiculoNormalizado", fields: [idUsoVehiculoNormalizado], references: [idUsoVehiculo])
+  estado_expedicion              estados?            @relation("EstadoExpedicion", fields: [idEstadoExpedicion], references: [idEstado])
+
+  @@index([placaCapturada])
+  @@index([numeroPermiso])
+  @@index([numeroEconomico])
+  @@index([tipoIdentificacion])
+  @@index([vin])
+  @@index([tipoServicio])
+  @@index([idEstadoExpedicion])
+  @@index([idUsoVehiculoNormalizado])
+  @@map("vehiculos_infraccion")
+  @@schema("infracciones_schema")
+}
+
+model infracciones {
+  idInfraccion    Int    @id @default(autoincrement()) @map("id_infraccion")
+  folio           String @unique @db.VarChar(50)
+  idContribuyente Int?   @map("id_contribuyente")
+
+  idInfractorNoRegistrado Int? @map("id_infractor_no_registrado")
+
+  idTipoInfraccion Int @map("id_tipo_infraccion")
+
+  idVehiculoOficial Int? @map("id_vehiculo_oficial")
+
+  idVehiculoInfraccion Int? @map("id_vehiculo_infraccion")
+
+  fechaHora             DateTime @map("fecha_hora")
+  idDireccionInfraccion Int?     @map("id_direccion_infraccion")
+
+  actaPDF                   String? @map("acta_p_d_f")
+  tieneEvidenciaFotografica Boolean @default(false) @map("tiene_evidencia_fotografica")
+  cantidadFotografias       Int     @default(0) @map("cantidad_fotografias")
+  idOficial                 Int     @map("id_oficial")
+
+  idPatrulla Int? @map("id_patrulla")
+
+  idCanalRegistro Int @map("id_canal_registro")
+
+  idTerminal Int? @map("id_terminal")
+
+  fechaSincronizacion        DateTime? @map("fecha_sincronizacion")
+  estadoSincronizacion       String?   @default("sincronizado") @map("estado_sincronizacion") @db.VarChar(20)
+  tieneMalComportamiento     Boolean   @default(false) @map("tiene_mal_comportamiento")
+  motivoMalComportamiento    String?   @map("motivo_mal_comportamiento")
+  fechaMalComportamiento     DateTime? @map("fecha_mal_comportamiento")
+  idUsuarioMalComportamiento Int?      @map("id_usuario_mal_comportamiento")
+
+  idEstado Int @map("id_estado")
+
+  motivoCancelacion String?   @map("motivo_cancelacion")
+  fechaCancelacion  DateTime? @map("fecha_cancelacion")
+  idUsuarioCancelo  Int?      @map("id_usuario_cancelo")
+
+  montoInfraccion             Decimal?  @map("monto_infraccion") @db.Decimal(10, 2)
+  montoConDescuento           Decimal?  @map("monto_con_descuento") @db.Decimal(10, 2)
+  porcentajeDescuentoAplicado Decimal?  @default(0) @map("porcentaje_descuento_aplicado") @db.Decimal(5, 2)
+  fechaLimiteProntoPago       DateTime? @map("fecha_limite_pronto_pago") @db.Date
+  notificacionEnviada         Boolean   @default(false) @map("notificacion_enviada")
+  fechaNotificacion           DateTime? @map("fecha_notificacion")
+  medioNotificacion           String?   @map("medio_notificacion") @db.VarChar(20)
+  intentosNotificacion        Int       @default(0) @map("intentos_notificacion")
+  observacionesInfraccion     String?   @map("observaciones_infraccion")
+  observacionesInfractor      String?   @map("observaciones_infractor")
+  observacionesVehiculo       String?   @map("observaciones_vehiculo")
+  observacionesGenerales      String?   @map("observaciones_generales")
+  fechaRegistro               DateTime  @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion    DateTime  @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion           Int       @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  folioBoleta                String?                     @map("folio_boleta") @db.VarChar(50)
+  pruebaAlcoholemia          Boolean?                    @map("prueba_alcoholemia")
+  resultadoPruebaAlcoholemia String?                     @map("resultado_prueba_alcoholemia") @db.VarChar(50)
+  evidencias_infraccion      evidencias_infraccion[]
+  infraccion_conceptos       infraccion_conceptos[]
+  canales_registro           canales_registro            @relation(fields: [idCanalRegistro], references: [idCanalRegistro])
+  contribuyentes             contribuyentes?             @relation(fields: [idContribuyente], references: [idContribuyente])
+  direcciones_infracciones   direcciones_infracciones?   @relation(fields: [idDireccionInfraccion], references: [idDireccionInfraccion])
+  estados_adeudo             estados_adeudo              @relation(fields: [idEstado], references: [idEstado])
+  infractores_no_registrados infractores_no_registrados? @relation(fields: [idInfractorNoRegistrado], references: [idInfractorNoRegistrado])
+  oficiales                  oficiales                   @relation(fields: [idOficial], references: [idOficial])
+  patrullas                  patrullas?                  @relation(fields: [idPatrulla], references: [idPatrulla])
+  terminales                 terminales?                 @relation(fields: [idTerminal], references: [idTerminal])
+  tipos_infraccion           tipos_infraccion            @relation(fields: [idTipoInfraccion], references: [idTipoInfraccion])
+  vehiculos_infraccion       vehiculos_infraccion?       @relation(fields: [idVehiculoInfraccion], references: [idVehiculoInfraccion])
+  vehiculos_oficiales        vehiculos_oficiales?        @relation(fields: [idVehiculoOficial], references: [idVehiculoOficial])
+  retiros                    retiros[]
+
+  @@index([folio])
+  @@index([idContribuyente])
+  @@index([idInfractorNoRegistrado])
+  @@index([fechaHora])
+  @@index([idOficial])
+  @@index([idTipoInfraccion])
+  @@index([idVehiculoOficial])
+  @@index([idVehiculoInfraccion])
+  @@index([idEstado])
+  @@index([idCanalRegistro])
+  @@index([idTerminal])
+  @@index([estadoSincronizacion])
+  @@index([fechaSincronizacion])
+  @@index([tieneMalComportamiento])
+  @@index([fechaCancelacion])
+  @@index([notificacionEnviada])
+  @@index([fechaLimiteProntoPago])
+  @@index([idContribuyente, fechaHora])
+  @@index([folio, fechaHora])
+  @@index([idCanalRegistro, estadoSincronizacion])
+  @@index([idTerminal, fechaRegistro])
+  @@index([fechaHora, idEstado])
+  @@index([fechaHora, idOficial])
+  @@index([fechaHora, idTipoInfraccion])
+  @@index([montoInfraccion, idEstado])
+  @@map("infracciones")
+  @@schema("infracciones_schema")
+}
+
+model evidencias_infraccion {
+  idEvidencia  Int @id @default(autoincrement()) @map("id_evidencia")
+  idInfraccion Int @map("id_infraccion")
+
+  tipoEvidencia      String    @default("fotografia") @map("tipo_evidencia") @db.VarChar(20)
+  urlArchivo         String    @map("url_archivo")
+  urlThumbnail       String?   @map("url_thumbnail")
+  nombreArchivo      String    @map("nombre_archivo") @db.VarChar(255)
+  tamanoBytes        BigInt?   @map("tamano_bytes")
+  formatoArchivo     String?   @map("formato_archivo") @db.VarChar(10)
+  anchoPixeles       Int?      @map("ancho_pixeles")
+  altoPixeles        Int?      @map("alto_pixeles")
+  descripcion        String?
+  ordenVisualizacion Int       @default(1) @map("orden_visualizacion")
+  fechaCaptura       DateTime? @map("fecha_captura")
+  dispositivoCaptura String?   @map("dispositivo_captura") @db.VarChar(100)
+  estadoRevision     String?   @default("pendiente") @map("estado_revision") @db.VarChar(20)
+  motivoRechazo      String?   @map("motivo_rechazo")
+  fechaRevision      DateTime? @map("fecha_revision")
+  idUsuarioRevision  Int?      @map("id_usuario_revision")
+
+  hashArchivo         String? @map("hash_archivo") @db.VarChar(64)
+  esOriginal          Boolean @default(true) @map("es_original")
+  idEvidenciaOriginal Int?    @map("id_evidencia_original")
+
+  latitudExif              Decimal? @map("latitud_exif") @db.Decimal(10, 8)
+  longitudExif             Decimal? @map("longitud_exif") @db.Decimal(11, 8)
+  fechaRegistro            DateTime @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  idCategoriaEvidencia Int? @map("id_categoria_evidencia")
+
+  categorias_evidencia categorias_evidencia?   @relation(fields: [idCategoriaEvidencia], references: [idCategoriaEvidencia])
+  evidencia_original   evidencias_infraccion?  @relation("EvidenciaOriginal", fields: [idEvidenciaOriginal], references: [idEvidencia])
+  evidencias_derivadas evidencias_infraccion[] @relation("EvidenciaOriginal")
+  infracciones         infracciones            @relation(fields: [idInfraccion], references: [idInfraccion])
+
+  @@index([idInfraccion])
+  @@index([tipoEvidencia])
+  @@index([idCategoriaEvidencia])
+  @@index([estadoRevision])
+  @@index([fechaCaptura])
+  @@index([hashArchivo])
+  @@index([idInfraccion, ordenVisualizacion])
+  @@index([idInfraccion, tipoEvidencia])
+  @@index([idInfraccion, idCategoriaEvidencia])
+  @@index([estadoRevision, fechaRegistro])
+  @@map("evidencias_infraccion")
+  @@schema("infracciones_schema")
+}
+
+model infraccion_conceptos {
+  idInfraccionConcepto Int @id @default(autoincrement()) @map("id_infraccion_concepto")
+  idInfraccion         Int @map("id_infraccion")
+
+  idConcepto Int @map("id_concepto")
+
+  umaAplicada              Decimal  @map("uma_aplicada") @db.Decimal(8, 2)
+  observaciones            String?
+  fechaAplicacion          DateTime @default(now()) @map("fecha_aplicacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  conceptos_adeudo conceptos_adeudo @relation(fields: [idConcepto], references: [idConcepto])
+  infracciones     infracciones     @relation(fields: [idInfraccion], references: [idInfraccion])
+
+  @@index([idInfraccion])
+  @@index([idConcepto])
+  @@map("infraccion_conceptos")
+  @@schema("infracciones_schema")
+}
+
+model retiros {
+  idRetiro     Int @id @default(autoincrement()) @map("id_retiro")
+  idInfraccion Int @map("id_infraccion")
+
+  folioRetiro       String @unique @map("folio_retiro") @db.VarChar(50)
+  idFundamentoLegal Int    @map("id_fundamento_legal")
+
+  idObjetoRetiro Int @map("id_objeto_retiro")
+
+  fechaRetiro     DateTime @map("fecha_retiro")
+  idOficialRetiro Int      @map("id_oficial_retiro")
+
+  idYarda Int? @map("id_yarda")
+
+  idGrua Int? @map("id_grua")
+
+  fechaIngresoYarda         DateTime? @map("fecha_ingreso_yarda")
+  numeroGuiaGrua            String?   @map("numero_guia_grua") @db.VarChar(50)
+  inventarioBienes          String    @map("inventario_bienes")
+  estadoBienes              String?   @map("estado_bienes")
+  observacionesRetiro       String?   @map("observaciones_retiro")
+  nombreResponsableVehiculo String?   @map("nombre_responsable_vehiculo") @db.VarChar(300)
+  firmaResponsable          String?   @map("firma_responsable")
+  nombreTestigo1            String?   @map("nombre_testigo1") @db.VarChar(300)
+  firmaTestigo1             String?   @map("firma_testigo1")
+  nombreTestigo2            String?   @map("nombre_testigo2") @db.VarChar(300)
+  firmaTestigo2             String?   @map("firma_testigo2")
+  estadoRetiro              String?   @default("retirado") @map("estado_retiro") @db.VarChar(20)
+  fechaLiberacion           DateTime? @map("fecha_liberacion")
+  montoLiberacion           Decimal?  @map("monto_liberacion") @db.Decimal(10, 2)
+  fechaRegistro             DateTime  @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion  DateTime  @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion         Int       @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  fundamentos_legales fundamentos_legales @relation(fields: [idFundamentoLegal], references: [idFundamento])
+  gruas               gruas?              @relation(fields: [idGrua], references: [idGrua])
+  infracciones        infracciones        @relation(fields: [idInfraccion], references: [idInfraccion])
+  objetos_retiro      objetos_retiro      @relation(fields: [idObjetoRetiro], references: [idObjetoRetiro])
+  oficial_retiro      oficiales           @relation("OficialRetiro", fields: [idOficialRetiro], references: [idOficial])
+  yardas              yardas?             @relation(fields: [idYarda], references: [idYarda])
+
+  @@index([idInfraccion])
+  @@index([folioRetiro])
+  @@index([fechaRetiro])
+  @@index([estadoRetiro])
+  @@index([idYarda])
+  @@index([idGrua])
+  @@map("retiros")
+  @@schema("infracciones_schema")
+}
+
+model metodos_pago {
+  idMetodoPago             Int      @id @default(autoincrement()) @map("id_metodo_pago")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?
+  requiereValidacion       Boolean  @default(false) @map("requiere_validacion")
+  requiereReferencia       Boolean  @default(false) @map("requiere_referencia")
+  procesamiento            String   @default("inmediato") @db.VarChar(30)
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  pagos pagos[]
+
+  @@index([codigo])
+  @@map("metodos_pago")
+  @@schema("pagos_schema")
+}
+
+model cajas {
+  idCaja                   Int      @id @default(autoincrement()) @map("id_caja")
+  codigo                   String   @unique @db.VarChar(20)
+  nombre                   String   @db.VarChar(100)
+  ubicacion                String?  @db.VarChar(200)
+  tipoVentanilla           String   @default("presencial") @map("tipo_ventanilla") @db.VarChar(30)
+  activa                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  pagos pagos[]
+
+  @@index([codigo])
+  @@index([tipoVentanilla])
+  @@map("cajas")
+  @@schema("pagos_schema")
+}
+
+model pagos {
+  idPago       Int    @id @default(autoincrement()) @map("id_pago")
+  folioPago    String @unique @map("folio_pago") @db.VarChar(50)
+  idMetodoPago Int    @map("id_metodo_pago")
+
+  idCaja Int @map("id_caja")
+
+  idTerminal Int? @map("id_terminal")
+
+  idContribuyente Int @map("id_contribuyente")
+
+  idTipoAdeudo Int? @map("id_tipo_adeudo")
+
+  subtotal             Decimal  @db.Decimal(12, 2)
+  descuentos           Decimal  @default(0) @db.Decimal(12, 2)
+  recargos             Decimal  @default(0) @db.Decimal(12, 2)
+  total                Decimal  @db.Decimal(12, 2)
+  fechaPago            DateTime @default(now()) @map("fecha_pago")
+  referenciaPago       String?  @map("referencia_pago") @db.VarChar(100)
+  claveCobro           String?  @map("clave_cobro") @db.VarChar(100)
+  detalleRespuestaPago Json?    @map("detalle_respuesta_pago")
+  observaciones        String?
+  idUsuarioCajero      Int      @map("id_usuario_cajero")
+
+  estadoPago        String    @default("procesado") @map("estado_pago") @db.VarChar(20)
+  fechaCancelacion  DateTime? @map("fecha_cancelacion")
+  motivoCancelacion String?   @map("motivo_cancelacion")
+  idUsuarioCancelo  Int?      @map("id_usuario_cancelo")
+
+  fechaUltimaActualizacion     DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioUltimaActualizacion Int?     @map("id_usuario_ultima_actualizacion")
+
+  descuentos_aplicados descuentos_aplicados[]
+  detalles_pago        detalles_pago[]
+  cajas                cajas                  @relation(fields: [idCaja], references: [idCaja])
+  contribuyentes       contribuyentes         @relation(fields: [idContribuyente], references: [idContribuyente])
+  metodos_pago         metodos_pago           @relation(fields: [idMetodoPago], references: [idMetodoPago])
+  terminales           terminales?            @relation(fields: [idTerminal], references: [idTerminal])
+  tipos_adeudo         tipos_adeudo?          @relation(fields: [idTipoAdeudo], references: [idTipoAdeudo])
+
+  @@index([folioPago])
+  @@index([idContribuyente])
+  @@index([fechaPago])
+  @@index([idUsuarioCajero])
+  @@index([estadoPago])
+  @@index([idMetodoPago])
+  @@index([idCaja])
+  @@index([idTerminal])
+  @@index([fechaPago, estadoPago])
+  @@index([idTerminal, fechaPago])
+  @@map("pagos")
+  @@schema("pagos_schema")
+}
+
+model detalles_pago {
+  idDetallePago Int @id @default(autoincrement()) @map("id_detalle_pago")
+  idPago        Int @map("id_pago")
+
+  idAdeudo          Int     @unique @map("id_adeudo")
+  cantidad          Int     @default(1)
+  montoOriginal     Decimal @map("monto_original") @db.Decimal(12, 2)
+  descuentoAplicado Decimal @default(0) @map("descuento_aplicado") @db.Decimal(12, 2)
+  recargoAplicado   Decimal @default(0) @map("recargo_aplicado") @db.Decimal(12, 2)
+  montoFinal        Decimal @map("monto_final") @db.Decimal(12, 2)
+  idValorUma        Int?    @map("id_valor_uma")
+
+  descripcion              String?  @db.VarChar(300)
+  fechaRegistro            DateTime @default(now()) @map("fecha_registro")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  adeudos     adeudos      @relation(fields: [idAdeudo], references: [idAdeudo])
+  pagos       pagos        @relation(fields: [idPago], references: [idPago])
+  valores_uma valores_uma? @relation(fields: [idValorUma], references: [idValorUma])
+
+  @@index([idPago])
+  @@index([idAdeudo])
+  @@index([idValorUma])
+  @@index([idAdeudo, idPago])
+  @@map("detalles_pago")
+  @@schema("pagos_schema")
+}
+
+model descuentos {
+  idDescuento                Int       @id @default(autoincrement()) @map("id_descuento")
+  codigo                     String    @unique @db.VarChar(20)
+  nombre                     String    @db.VarChar(100)
+  descripcion                String?
+  tipoDescuento              String    @map("tipo_descuento") @db.VarChar(30)
+  tipoCalculo                String    @map("tipo_calculo") @db.VarChar(20)
+  valor                      Decimal   @db.Decimal(10, 2)
+  valorMaximo                Decimal?  @map("valor_maximo") @db.Decimal(10, 2)
+  valorMinimo                Decimal?  @map("valor_minimo") @db.Decimal(10, 2)
+  requiereValidacion         Boolean   @default(false) @map("requiere_validacion")
+  requiereDocumentacion      Boolean   @default(false) @map("requiere_documentacion")
+  requiereAutorizacion       Boolean   @default(false) @map("requiere_autorizacion")
+  nivelAutorizacionRequerido String?   @map("nivel_autorizacion_requerido") @db.VarChar(50)
+  fechaInicioVigencia        DateTime? @map("fecha_inicio_vigencia") @db.Date
+  fechaFinVigencia           DateTime? @map("fecha_fin_vigencia") @db.Date
+  diasAplicacion             Int?      @map("dias_aplicacion")
+  aplicableAutomaticamente   Boolean   @default(false) @map("aplicable_automaticamente")
+  aplicableManualmente       Boolean   @default(true) @map("aplicable_manualmente")
+  acumulableConOtros         Boolean   @default(true) @map("acumulable_con_otros")
+  prioridadAplicacion        Int       @default(1) @map("prioridad_aplicacion")
+  activo                     Boolean   @default(true)
+  fechaCreacion              DateTime  @default(now()) @map("fecha_creacion")
+  fechaActualizacion         DateTime  @default(now()) @map("fecha_actualizacion")
+  fechaUltimaActualizacion   DateTime  @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion          Int       @map("id_usuario_creacion")
+
+  idUsuarioActualizacion Int? @map("id_usuario_actualizacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  concepto_descuento    concepto_descuento[]
+  descuentos_aplicados  descuentos_aplicados[]
+  tipo_adeudo_descuento tipo_adeudo_descuento[]
+
+  @@index([codigo])
+  @@index([tipoDescuento])
+  @@index([fechaInicioVigencia, fechaFinVigencia])
+  @@index([aplicableAutomaticamente])
+  @@map("descuentos")
+  @@schema("descuentos_schema")
+}
+
+model tipo_adeudo_descuento {
+  idTipoAdeudoDescuento Int @id @default(autoincrement()) @map("id_tipo_adeudo_descuento")
+  idTipoAdeudo          Int @map("id_tipo_adeudo")
+
+  idDescuento Int @map("id_descuento")
+
+  aplicaAutomaticamente    Boolean  @default(false) @map("aplica_automaticamente")
+  prioridadEspecifica      Int      @default(1) @map("prioridad_especifica")
+  condicionesEspeciales    Json?    @map("condiciones_especiales")
+  parametrosEspecificos    Json?    @map("parametros_especificos")
+  activo                   Boolean  @default(true)
+  fechaConfiguracion       DateTime @default(now()) @map("fecha_configuracion")
+  fechaActualizacion       DateTime @default(now()) @map("fecha_actualizacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioConfiguracion   Int      @map("id_usuario_configuracion")
+
+  idUsuarioActualizacion Int? @map("id_usuario_actualizacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  descuentos   descuentos   @relation(fields: [idDescuento], references: [idDescuento])
+  tipos_adeudo tipos_adeudo @relation(fields: [idTipoAdeudo], references: [idTipoAdeudo])
+
+  @@unique([idTipoAdeudo, idDescuento])
+  @@index([idTipoAdeudo])
+  @@index([idDescuento])
+  @@index([idTipoAdeudo, activo])
+  @@map("tipo_adeudo_descuento")
+  @@schema("descuentos_schema")
+}
+
+model concepto_descuento {
+  idConceptoDescuento Int @id @default(autoincrement()) @map("id_concepto_descuento")
+  idConcepto          Int @map("id_concepto")
+
+  idDescuento Int @map("id_descuento")
+
+  aplicaAutomaticamente    Boolean  @default(false) @map("aplica_automaticamente")
+  prioridadEspecifica      Int      @default(1) @map("prioridad_especifica")
+  condicionesEspeciales    Json?    @map("condiciones_especiales")
+  parametrosEspecificos    Json?    @map("parametros_especificos")
+  activo                   Boolean  @default(true)
+  fechaConfiguracion       DateTime @default(now()) @map("fecha_configuracion")
+  fechaActualizacion       DateTime @default(now()) @map("fecha_actualizacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioConfiguracion   Int      @map("id_usuario_configuracion")
+
+  idUsuarioActualizacion Int? @map("id_usuario_actualizacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  conceptos_adeudo conceptos_adeudo @relation(fields: [idConcepto], references: [idConcepto])
+  descuentos       descuentos       @relation(fields: [idDescuento], references: [idDescuento])
+
+  @@unique([idConcepto, idDescuento])
+  @@index([idConcepto])
+  @@index([idDescuento])
+  @@index([idConcepto, activo])
+  @@map("concepto_descuento")
+  @@schema("descuentos_schema")
+}
+
+model descuentos_aplicados {
+  idDescuentoAplicado Int @id @default(autoincrement()) @map("id_descuento_aplicado")
+  idAdeudo            Int @map("id_adeudo")
+
+  idDescuento Int @map("id_descuento")
+
+  idPago Int? @map("id_pago")
+
+  nombreDescuento         String   @map("nombre_descuento") @db.VarChar(100)
+  tipoDescuento           String   @map("tipo_descuento") @db.VarChar(30)
+  tipoCalculo             String   @map("tipo_calculo") @db.VarChar(20)
+  valorConfiguracion      Decimal  @map("valor_configuracion") @db.Decimal(10, 2)
+  montoBaseParaDescuento  Decimal  @map("monto_base_para_descuento") @db.Decimal(12, 2)
+  porcentajeAplicado      Decimal? @map("porcentaje_aplicado") @db.Decimal(5, 2)
+  montoFijoAplicado       Decimal? @map("monto_fijo_aplicado") @db.Decimal(10, 2)
+  montoDescuentoFinal     Decimal  @map("monto_descuento_final") @db.Decimal(12, 2)
+  aplicadoAutomaticamente Boolean  @default(false) @map("aplicado_automaticamente")
+  requirioAutorizacion    Boolean  @default(false) @map("requirio_autorizacion")
+  idUsuarioAutorizo       Int?     @map("id_usuario_autorizo")
+
+  motivoAplicacion         String?  @map("motivo_aplicacion")
+  documentacionSoporte     String?  @map("documentacion_soporte")
+  validacionesRequeridas   Json?    @map("validaciones_requeridas")
+  validacionesCompletadas  Json?    @map("validaciones_completadas")
+  fechaAplicacion          DateTime @default(now()) @map("fecha_aplicacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioAplicacion      Int      @map("id_usuario_aplicacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  adeudos    adeudos    @relation(fields: [idAdeudo], references: [idAdeudo])
+  descuentos descuentos @relation(fields: [idDescuento], references: [idDescuento])
+  pagos      pagos?     @relation(fields: [idPago], references: [idPago])
+
+  @@index([idAdeudo])
+  @@index([idDescuento])
+  @@index([idPago])
+  @@index([fechaAplicacion])
+  @@map("descuentos_aplicados")
+  @@schema("descuentos_schema")
+}
+
+model configuracion_reincidencias {
+  idConfigReincidencia Int @id @default(autoincrement()) @map("id_config_reincidencia")
+  idConcepto           Int @map("id_concepto")
+
+  numeroReincidencia       Int      @map("numero_reincidencia")
+  nombre                   String   @db.VarChar(100)
+  descripcion              String?
+  periodoEvaluacionDias    Int      @map("periodo_evaluacion_dias")
+  tipoAccion               String   @map("tipo_accion") @db.VarChar(30)
+  valorAccion              Decimal? @map("valor_accion") @db.Decimal(10, 2)
+  bloqueaDescuentos        Boolean  @default(false) @map("bloquea_descuentos")
+  requiereComparecencia    Boolean  @default(false) @map("requiere_comparecencia")
+  activo                   Boolean  @default(true)
+  fechaCreacion            DateTime @default(now()) @map("fecha_creacion")
+  fechaUltimaActualizacion DateTime @default(now()) @map("fecha_ultima_actualizacion")
+  idUsuarioCreacion        Int      @map("id_usuario_creacion")
+
+  idUsuarioUltimaActualizacion Int? @map("id_usuario_ultima_actualizacion")
+
+  conceptos_adeudo conceptos_adeudo @relation(fields: [idConcepto], references: [idConcepto])
+
+  @@unique([idConcepto, numeroReincidencia])
+  @@index([idConcepto])
+  @@index([numeroReincidencia])
+  @@map("configuracion_reincidencias")
+  @@schema("reincidencias_schema")
+}
+
+model receptores_facturacion {
+  idReceptor        Int     @id @default(autoincrement()) @map("id_receptor")
+  correoElectronico String  @unique(map: "receptores_correo_constraint") @map("correo_electronico") @db.VarChar(255)
+  rfc               String  @db.VarChar(13)
+  nombreRazonSocial String  @map("nombre_razon_social") @db.VarChar(255)
+  regimenFiscal     String  @map("regimen_fiscal") @db.VarChar(10)
+  codigoPostal      String  @map("codigo_postal") @db.VarChar(5)
+  usoCFDI           String  @map("uso_c_f_d_i") @db.VarChar(10)
+  calle             String? @db.VarChar(200)
+  numeroExterior    String? @map("numero_exterior") @db.VarChar(20)
+  numeroInterior    String? @map("numero_interior") @db.VarChar(20)
+  colonia           String? @db.VarChar(100)
+  municipio         String? @db.VarChar(100)
+  estado            String? @db.VarChar(100)
+  idContribuyente   Int?    @map("id_contribuyente")
+
+  activo         Boolean         @default(true)
+  fechaRegistro  DateTime        @default(now()) @map("fecha_registro")
+  facturas       facturas[]
+  contribuyentes contribuyentes? @relation(fields: [idContribuyente], references: [idContribuyente])
+
+  @@index([rfc])
+  @@index([idContribuyente])
+  @@map("receptores_facturacion")
+  @@schema("facturacion_schema")
+}
+
+model facturas {
+  idFactura             Int     @id @default(autoincrement()) @map("id_factura")
+  uuid                  String  @unique(map: "facturas_uuid_constraint") @db.VarChar(36)
+  serie                 String? @db.VarChar(10)
+  folio                 String  @db.VarChar(20)
+  idReceptorFacturacion Int     @map("id_receptor_facturacion")
+
+  rfcReceptor             String    @map("rfc_receptor") @db.VarChar(13)
+  nombreReceptor          String    @map("nombre_receptor") @db.VarChar(255)
+  domicilioFiscalReceptor String    @map("domicilio_fiscal_receptor") @db.VarChar(5)
+  regimenFiscalReceptor   String    @map("regimen_fiscal_receptor") @db.VarChar(10)
+  usoCFDI                 String    @map("uso_c_f_d_i") @db.VarChar(10)
+  subTotal                Decimal   @map("sub_total") @db.Decimal(10, 2)
+  descuento               Decimal   @default(0) @db.Decimal(10, 2)
+  total                   Decimal   @db.Decimal(10, 2)
+  formaPago               String    @map("forma_pago") @db.VarChar(10)
+  metodoPago              String    @default("PUE") @map("metodo_pago") @db.VarChar(10)
+  exportacion             String    @default("01") @db.VarChar(5)
+  fechaEmision            DateTime  @map("fecha_emision")
+  fechaTimbrado           DateTime? @map("fecha_timbrado")
+  xmlUrl                  String?   @map("xml_url") @db.VarChar(500)
+  pdfUrl                  String?   @map("pdf_url") @db.VarChar(500)
+  estado                  String    @default("timbrada") @db.VarChar(20)
+  fechaCancelacion        DateTime? @map("fecha_cancelacion")
+  observaciones           String?
+  fechaRegistro           DateTime  @default(now()) @map("fecha_registro")
+  idUsuarioCreacion       Int       @map("id_usuario_creacion")
+
+  conceptos_factura      conceptos_factura[]
+  receptores_facturacion receptores_facturacion @relation(fields: [idReceptorFacturacion], references: [idReceptor])
+  facturas_adeudos       facturas_adeudos[]
+
+  @@unique([serie, folio])
+  @@index([rfcReceptor])
+  @@index([idReceptorFacturacion])
+  @@index([fechaEmision])
+  @@index([estado])
+  @@map("facturas")
+  @@schema("facturacion_schema")
+}
+
+model conceptos_factura {
+  idConceptoFactura Int @id @default(autoincrement()) @map("id_concepto_factura")
+  idFactura         Int @map("id_factura")
+
+  claveProdServ String   @map("clave_prod_serv") @db.VarChar(8)
+  claveUnidad   String   @map("clave_unidad") @db.VarChar(10)
+  cantidad      Decimal  @db.Decimal(10, 2)
+  descripcion   String
+  valorUnitario Decimal  @map("valor_unitario") @db.Decimal(10, 4)
+  importe       Decimal  @db.Decimal(10, 2)
+  objetoImp     String   @default("02") @map("objeto_imp") @db.VarChar(5)
+  fechaRegistro DateTime @default(now()) @map("fecha_registro")
+  facturas      facturas @relation(fields: [idFactura], references: [idFactura])
+
+  @@index([idFactura])
+  @@map("conceptos_factura")
+  @@schema("facturacion_schema")
+}
+
+model facturas_adeudos {
+  idFacturaAdeudo Int @id @default(autoincrement()) @map("id_factura_adeudo")
+  idFactura       Int @map("id_factura")
+
+  origenAdeudo String @map("origen_adeudo") @db.VarChar(50)
+  idAdeudo     Int    @map("id_adeudo")
+
+  folioAdeudo    String?  @map("folio_adeudo") @db.VarChar(100)
+  montoFacturado Decimal  @map("monto_facturado") @db.Decimal(10, 2)
+  fechaRegistro  DateTime @default(now()) @map("fecha_registro")
+  facturas       facturas @relation(fields: [idFactura], references: [idFactura])
+
+  @@index([idFactura])
+  @@index([origenAdeudo, idAdeudo])
+  @@map("facturas_adeudos")
+  @@schema("facturacion_schema")
+}
+
+model assistant_page_embeddings {
+  id           Int      @id @default(autoincrement())
+  page_path    String   @db.VarChar(500)
+  page_title   String?  @db.VarChar(200)
+  content_hash String   @db.VarChar(64)
+  embedding    String
+  metadata     Json?    @default("{}")
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  @@index([page_path])
+  @@index([content_hash])
+  @@map("assistant_page_embeddings")
+  @@schema("public")
+}
+
+model assistant_user_activities {
+  id         Int @id @default(autoincrement())
+  id_usuario Int
+
+  activity_type String   @db.VarChar(50)
+  page_path     String   @db.VarChar(500)
+  action        String?  @db.VarChar(100)
+  duration_ms   Int?
+  metadata      Json?    @default("{}")
+  timestamp     DateTime @default(now())
+  usuarios      usuarios @relation(fields: [id_usuario], references: [id_usuario])
+
+  @@index([id_usuario])
+  @@index([activity_type])
+  @@index([timestamp])
+  @@map("assistant_user_activities")
+  @@schema("public")
+}
+
+model assistant_alert_rules {
+  id               Int                @id @default(autoincrement())
+  rule_name        String             @db.VarChar(100)
+  rule_type        String             @db.VarChar(50)
+  condition        Json
+  threshold        Json?
+  priority         String             @db.VarChar(20)
+  active           Boolean            @default(true)
+  created_at       DateTime           @default(now())
+  updated_at       DateTime           @updatedAt
+  assistant_alerts assistant_alerts[]
+
+  @@index([rule_type])
+  @@index([active])
+  @@map("assistant_alert_rules")
+  @@schema("public")
+}
+
+model assistant_alerts {
+  id         Int  @id @default(autoincrement())
+  id_usuario Int?
+
+  id_rule Int
+
+  alert_type   String                @db.VarChar(50)
+  title        String                @db.VarChar(200)
+  message      String
+  priority     String                @db.VarChar(20)
+  status       String                @default("pending") @db.VarChar(20)
+  metadata     Json?                 @default("{}")
+  created_at   DateTime              @default(now())
+  read_at      DateTime?
+  dismissed_at DateTime?
+  alert_rules  assistant_alert_rules @relation(fields: [id_rule], references: [id])
+  usuarios     usuarios?             @relation(fields: [id_usuario], references: [id_usuario])
+
+  @@index([id_usuario])
+  @@index([alert_type])
+  @@index([status])
+  @@index([created_at])
+  @@map("assistant_alerts")
+  @@schema("public")
+}
+
+model assistant_insights {
+  id           Int       @id @default(autoincrement())
+  insight_type String    @db.VarChar(50)
+  title        String    @db.VarChar(200)
+  description  String
+  data         Json
+  priority     String    @db.VarChar(20)
+  valid_from   DateTime  @default(now())
+  valid_until  DateTime?
+  metadata     Json?     @default("{}")
+  created_at   DateTime  @default(now())
+
+  @@index([insight_type])
+  @@index([valid_from])
+  @@index([valid_until])
+  @@map("assistant_insights")
+  @@schema("public")
+}
